@@ -16,7 +16,7 @@ xyzzy 0.2.2.300 以降に同梱の NetInstaller を使います。書庫 DLL は
 1. `M-x netinstaller` を実行し、`a` で次の URL を登録します。
 
    ```
-   https://raw.githubusercontent.com/mtakemi/xyzzy-extensions/HEAD/packages.l
+   https://github.com/mtakemi/xyzzy-extensions/releases/latest/download/packages.l
    ```
 
 2. `tramp` と `xygit` に `Enter` でマークをつけ、`I` でインストールします。バイトコンパイルも自動で行います。`xygit` だけでも、手元のリポジトリなら使えます。リモートや WSL のリポジトリでも使うなら、`tramp` も選んでください（自動では入りません）。
@@ -54,25 +54,35 @@ run-tests.bat tramp\tests\tramp-grep-tests.l
 
 ## 公開するとき
 
-`packages.l` は NetInstaller が読むパッケージの一覧です。UTF-8 で保存します。
+`v1`、`v2` のようなタグを push すると、GitHub Actions（[release.yml](.github/workflows/release.yml)）が、配布する zip と `packages.l` を作り、Release の下書きに付けます。Release に付く `packages.l` は、このリポジトリのものに zip の URL と SHA-256 を加えたものです。
 
-- 新しい版を出すときは、`version`、`time`、`changes` を書き換え、`file` と `src` の版も合わせます。`time` は `(get-universal-time)` の値で、これが増えると「更新あり」と判定されます。
-- ファイルを増やしたときは、`packages.l` の `install-files` に加えます。コンパイルするものは、そのフォルダの `ni-install.l` にも加えます。
-- `sha256` は手で書きません。次の手順で作ります。
+1. `packages.l` で、変えたパッケージの `version`、`time`、`changes` を書き換えて push します。`time` は `(get-universal-time)` の値で、これが増えると「更新あり」と判定されます。変えていないパッケージは、そのままにします。
+2. タグを付けて push します。タグは Release の番号で、パッケージの版とは別です。
 
-配布する zip は、GitHub が自動で作るものではなく、`make-packages.bat` で作ったものを使います（GitHub が作る zip は、内容が同じでもハッシュが変わることがあるため）。
-
-1. `packages.l` を書き換え、`make-packages.bat` を実行します。`dist\名前-版.zip` ができ、`packages.l` の `sha256` が書き換わります。ファイルの内容が同じなら、いつ作っても同じ zip になります。
-
-   ```bat
-   set XYZZY=C:\src\xyzzy
-   make-packages.bat
+   ```
+   git tag -a v1 -m "v1"
+   git push origin v1
    ```
 
-2. **先に** Release を作り、zip を添付します。タグは `名前-版`（例: `tramp-1.0.0`）で、`packages.l` の `src` の URL と合わせます。`packages.l` はまだ push しません。
-3. zip をダウンロードできることを確かめてから、`packages.l` を push します。先に push すると、利用者には、まだない版が「更新あり」と表示されます。
+3. できた下書きの内容を確かめて、GitHub の画面で公開します。zip と `packages.l` は同時に公開されます。
 
-公開した zip は差し替えないでください。ハッシュが合わなくなり、インストールできなくなります。直すときは版を上げます。
+- 内容を変えたのに版を上げ忘れると、CI が失敗します（公開中の Release と比べます）。
+- ファイルを増やしたときは、`packages.l` の `install-files` に加えます。コンパイルするものは、そのフォルダの `ni-install.l` にも加えます。
+- 公開した Release のファイルは差し替えないでください。直すときは、版を上げて新しい Release を作ります。
+- 「プレリリース」にすると、利用者が登録した URL には反映されません。
+- `packages.l` は UTF-8 で保存します。
+
+zip を作るところだけを手元で試すこともできます。`dist` にできます。
+
+```
+docker run --rm -v "${PWD}:/w" -w /w python:3-slim python .github/make-release.py --tag v1 --repo mtakemi/xyzzy-extensions
+```
+
+zip と `packages.l` には、このリポジトリの CI で作ったことの証明（artifact attestation）を付けます。[GitHub CLI](https://cli.github.com/) で確かめられます。NetInstaller が確かめるのは SHA-256 だけです。
+
+```
+gh attestation verify tramp-1.0.0.zip --repo mtakemi/xyzzy-extensions
+```
 
 ## ライセンス
 

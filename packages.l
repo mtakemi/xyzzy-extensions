@@ -1,7 +1,7 @@
 ; -*- Mode: Lisp; Encoding: utf-8 -*-
 ; NetInstaller (xyzzy 0.2.2.300 以降に同梱) 用のパッケージの一覧。UTF-8 で保存すること。
-; 公開するときは "version" と "time" (universal-time) を上げ、"file" と "src" の版も合わせる。
-; time が増えると更新と判定される。"sha256" は make-packages.bat が書く。手順は README.md。
+; 公開するときは、変えたパッケージの "version" と "time" (universal-time) を上げる。time が増えると
+; 更新と判定される。"file"、"src"、"sha256" は CI が加えるので、書かない。手順は README.md。
 ; ファイルを増やしたら "install-files" と、各フォルダの ni-install.l にも加える。
 ("name" . "xyzzy-extensions")
 ("author" . "mtakemi")
@@ -11,9 +11,6 @@
  (("name" . "tramp")
   ("version" . "1.0.0")
   ("time" . 4007026800)
-  ("file" . "tramp-1.0.0.zip")
-  ("src" . "https://github.com/mtakemi/xyzzy-extensions/releases/download/tramp-1.0.0/tramp-1.0.0.zip")
-  ("sha256" . "b7071f3267b43e31a5fc0d145e0a3cb202dd2409b8ce1c058a9888e856d7daf9")
   ("description" . "ssh、plink、Docker でつながる場所のファイルを、ローカルと同じように編集する")
   ("category" "File Systems" "Network")
   ("depends")
@@ -37,9 +34,6 @@ https://github.com/mtakemi/xyzzy
  (("name" . "xygit")
   ("version" . "1.0.0")
   ("time" . 4007026800)
-  ("file" . "xygit-1.0.0.zip")
-  ("src" . "https://github.com/mtakemi/xyzzy-extensions/releases/download/xygit-1.0.0/xygit-1.0.0.zip")
-  ("sha256" . "50d109721db14b41716722180df0dcd782170c81019e0edf6e6e3068dc686922")
   ("description" . "xyzzy で Git を操作する画面 (Emacs の Magit を参考にしたもの)")
   ("category" "Development")
   ("depends")

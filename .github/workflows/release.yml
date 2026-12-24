@@ -1,0 +1,89 @@
+# v1 のようなタグを push すると、NetInstaller で配布する zip と、その SHA-256 を書いた
+# packages.l を作り、Release の下書きに付ける。どれにも、このワークフローで作ったことの証明
+# (artifact attestation) を付ける。下書きは、内容を確かめてから手で公開する。
+#
+# Actions の画面から手で実行すると (workflow_dispatch)、zip を作るところまでを試せる。
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Make packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # リポジトリのコードを動かすので、書き込みの権限は与えない
+    permissions:
+      contents: read
+    steps:
+      # ほかの人が作った Action は、中身が変わらないようにコミットで指定する
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 版の上げ忘れを見つけるために、公開中の packages.l と比べる
+      - name: Get the published packages.l
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 \
+            --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+          if [ -n "$latest" ]; then
+            gh release download "$latest" --pattern packages.l --output "$RUNNER_TEMP/previous.l"
+          fi
+      - name: Make zip files and packages.l
+        run: |
+          previous=()
+          if [ -f "$RUNNER_TEMP/previous.l" ]; then
+            previous=(--previous "$RUNNER_TEMP/previous.l")
+          fi
+          python3 .github/make-release.py --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${previous[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Attest and create a draft release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<EOF
+          NetInstaller に次の URL を登録すると、インストールと更新ができます。
+
+              $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/packages.l
+
+          ファイルが GitHub Actions で作られたことは、[GitHub CLI](https://cli.github.com/) で確かめられます。
+
+              gh attestation verify ファイル名 --repo $GITHUB_REPOSITORY
+          EOF
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md dist/*
