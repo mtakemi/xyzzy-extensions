@@ -1,0 +1,22 @@
+;;; -*- Mode: Lisp; Package: EDITOR; Encoding: utf-8 -*-
+;;;
+;;; ni-install.l --- NetInstaller が、xygit をインストールしたあとに読み込む
+;;;
+;;; バイトコンパイルして、できた .lc をインストール済みファイルの一覧に加える (加えないと、
+;;; 更新やアンインストールのときに古い .lc が残る)。コンパイルできなくても .l のまま動く。
+
+(in-package "editor")
+
+(let ((done nil))
+  (dolist (name '("xygit"))
+    (let* ((file (concat "site-lisp/xygit/" name ".l"))
+	   (path (merge-pathnames file (si:system-root)))
+	   (compiled (concat path "c")))
+      (handler-case
+	  (progn
+	    (byte-compile-file path)
+	    (push (concat file "c") done))
+	(error (c)
+	  (delete-file compiled :if-does-not-exist :skip :if-access-denied :skip)
+	  (message "~A をコンパイルできませんでした: ~A" name (si:*condition-string c))))))
+  (netinst::add-installed-files (nreverse done)))
