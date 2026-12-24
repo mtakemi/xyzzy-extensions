@@ -54,7 +54,7 @@ run-tests.bat tramp\tests\tramp-grep-tests.l
 
 ## 公開するとき
 
-`packages.l` は NetInstaller が読むパッケージの一覧です。Shift_JIS で保存します。
+`packages.l` は NetInstaller が読むパッケージの一覧です。UTF-8 で保存します。
 
 - 新しい版を出すときは、`version`、`time`、`changes` を書き換え、`file` と `src` の版も合わせます。`time` は `(get-universal-time)` の値で、これが増えると「更新あり」と判定されます。
 - ファイルを増やしたときは、`packages.l` の `install-files` に加えます。コンパイルするものは、そのフォルダの `ni-install.l` にも加えます。

@@ -1,12 +1,12 @@
-; -*- Mode: Lisp; Encoding: Shift_JIS -*-
-; NetInstaller (xyzzy 0.2.2.300 ˆÈ~‚É“¯«) —p‚ÌƒpƒbƒP[ƒW‚Ìˆê——BShift_JIS ‚Å•Û‘¶‚·‚é‚±‚ÆB
-; ŒöŠJ‚·‚é‚Æ‚«‚Í "version" ‚Æ "time" (universal-time) ‚ğã‚°A"file" ‚Æ "src" ‚Ì”Å‚à‡‚í‚¹‚éB
-; time ‚ª‘‚¦‚é‚ÆXV‚Æ”»’è‚³‚ê‚éB"sha256" ‚Í make-packages.bat ‚ª‘‚­Bè‡‚Í README.mdB
-; ƒtƒ@ƒCƒ‹‚ğ‘‚â‚µ‚½‚ç "install-files" ‚ÆAŠeƒtƒHƒ‹ƒ_‚Ì ni-install.l ‚É‚à‰Á‚¦‚éB
+; -*- Mode: Lisp; Encoding: utf-8 -*-
+; NetInstaller (xyzzy 0.2.2.300 ä»¥é™ã«åŒæ¢±) ç”¨ã®ãƒ‘ãƒƒã‚±ãƒ¼ã‚¸ã®ä¸€è¦§ã€‚UTF-8 ã§ä¿å­˜ã™ã‚‹ã“ã¨ã€‚
+; å…¬é–‹ã™ã‚‹ã¨ãã¯ "version" ã¨ "time" (universal-time) ã‚’ä¸Šã’ã€"file" ã¨ "src" ã®ç‰ˆã‚‚åˆã‚ã›ã‚‹ã€‚
+; time ãŒå¢—ãˆã‚‹ã¨æ›´æ–°ã¨åˆ¤å®šã•ã‚Œã‚‹ã€‚"sha256" ã¯ make-packages.bat ãŒæ›¸ãã€‚æ‰‹é †ã¯ README.mdã€‚
+; ãƒ•ã‚¡ã‚¤ãƒ«ã‚’å¢—ã‚„ã—ãŸã‚‰ "install-files" ã¨ã€å„ãƒ•ã‚©ãƒ«ãƒ€ã® ni-install.l ã«ã‚‚åŠ ãˆã‚‹ã€‚
 ("name" . "xyzzy-extensions")
 ("author" . "mtakemi")
 ("url" . "https://github.com/mtakemi/xyzzy-extensions")
-("description" . "xyzzy 0.2.2.300 ˆÈ~ (”h¶”Å) ‚ÌŠg’£")
+("description" . "xyzzy 0.2.2.300 ä»¥é™ (æ´¾ç”Ÿç‰ˆ) ã®æ‹¡å¼µ")
 ("packages"
  (("name" . "tramp")
   ("version" . "1.0.0")
@@ -14,12 +14,12 @@
   ("file" . "tramp-1.0.0.zip")
   ("src" . "https://github.com/mtakemi/xyzzy-extensions/releases/download/tramp-1.0.0/tramp-1.0.0.zip")
   ("sha256" . "b7071f3267b43e31a5fc0d145e0a3cb202dd2409b8ce1c058a9888e856d7daf9")
-  ("description" . "sshAplinkADocker ‚Å‚Â‚È‚ª‚éêŠ‚Ìƒtƒ@ƒCƒ‹‚ğAƒ[ƒJƒ‹‚Æ“¯‚¶‚æ‚¤‚É•ÒW‚·‚é")
+  ("description" . "sshã€plinkã€Docker ã§ã¤ãªãŒã‚‹å ´æ‰€ã®ãƒ•ã‚¡ã‚¤ãƒ«ã‚’ã€ãƒ­ãƒ¼ã‚«ãƒ«ã¨åŒã˜ã‚ˆã†ã«ç·¨é›†ã™ã‚‹")
   ("category" "File Systems" "Network")
   ("depends")
-  ("changes" . "NetInstaller ‚É‘Î‰")
-  ("notice" . "xyzzy 0.2.2.300 ˆÈ~ (”h¶”Å) ‚ª•K—v‚Å‚·B
-.xyzzy ‚É (ni-autoload) ‚ğ‘‚¢‚ÄAxyzzy ‚ğ‹N“®‚µ’¼‚µ‚Ä‚­‚¾‚³‚¢B")
+  ("changes" . "NetInstaller ã«å¯¾å¿œ")
+  ("notice" . "xyzzy 0.2.2.300 ä»¥é™ (æ´¾ç”Ÿç‰ˆ) ãŒå¿…è¦ã§ã™ã€‚
+.xyzzy ã« (ni-autoload) ã‚’æ›¸ã„ã¦ã€xyzzy ã‚’èµ·å‹•ã—ç›´ã—ã¦ãã ã•ã„ã€‚")
   ("install-files"
    ("tramp/ni-autoload.l" . "site-lisp/ni-autoload/xyzzy-extensions/tramp.l")
    ("tramp/ni-install.l" . "site-lisp/tramp/")
@@ -38,13 +38,13 @@
   ("file" . "xygit-1.0.0.zip")
   ("src" . "https://github.com/mtakemi/xyzzy-extensions/releases/download/xygit-1.0.0/xygit-1.0.0.zip")
   ("sha256" . "50d109721db14b41716722180df0dcd782170c81019e0edf6e6e3068dc686922")
-  ("description" . "xyzzy ‚Å Git ‚ğ‘€ì‚·‚é‰æ–Ê (Magit •—)")
+  ("description" . "xyzzy ã§ Git ã‚’æ“ä½œã™ã‚‹ç”»é¢ (Magit é¢¨)")
   ("category" "Development")
   ("depends" "tramp")
-  ("changes" . "NetInstaller ‚É‘Î‰")
-  ("notice" . "tramp ‚à•K—v‚Å‚· (©“®‚Å‚ÍƒCƒ“ƒXƒg[ƒ‹‚³‚ê‚Ü‚¹‚ñ)B
-.xyzzy ‚É (ni-autoload) ‚ğ‘‚¢‚ÄAxyzzy ‚ğ‹N“®‚µ’¼‚µ‚Ä‚­‚¾‚³‚¢B
-M-x xygit-status ‚Ån‚ß‚Ü‚·B")
+  ("changes" . "NetInstaller ã«å¯¾å¿œ")
+  ("notice" . "tramp ã‚‚å¿…è¦ã§ã™ (è‡ªå‹•ã§ã¯ã‚¤ãƒ³ã‚¹ãƒˆãƒ¼ãƒ«ã•ã‚Œã¾ã›ã‚“)ã€‚
+.xyzzy ã« (ni-autoload) ã‚’æ›¸ã„ã¦ã€xyzzy ã‚’èµ·å‹•ã—ç›´ã—ã¦ãã ã•ã„ã€‚
+M-x xygit-status ã§å§‹ã‚ã¾ã™ã€‚")
   ("install-files"
    ("xygit/ni-autoload.l" . "site-lisp/ni-autoload/xyzzy-extensions/xygit.l")
    ("xygit/ni-install.l" . "site-lisp/xygit/")
