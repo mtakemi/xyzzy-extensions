@@ -19,6 +19,7 @@
   ("depends")
   ("changes" . "NetInstaller に対応")
   ("notice" . "xyzzy 0.2.2.300 以降 (派生版) が必要です。
+https://github.com/mtakemi/xyzzy
 .xyzzy に (ni-autoload) を書いて、xyzzy を起動し直してください。")
   ("install-files"
    ("tramp/ni-autoload.l" . "site-lisp/ni-autoload/xyzzy-extensions/tramp.l")
