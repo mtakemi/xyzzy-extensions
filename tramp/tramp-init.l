@@ -13,6 +13,7 @@
 (in-package "editor")
 
 (require "remote")
+(require "secret")
 
 ;; 同じフォルダのほかのファイルを、あとから読み込めるようにする
 (unless (find-load-path "tramp")
@@ -27,7 +28,6 @@
 	  *tramp-ssh-program* *tramp-ssh-arguments* *tramp-cache-directory*
 	  *tramp-plink-program* *tramp-plink-arguments* *tramp-docker-program*
 	  *tramp-default-fileio-encoding*
-	  *tramp-password-cache* *tramp-password-cache-expiry*
 	  *tramp-use-pseudo-console* *tramp-connection-timeout*
 	  *tramp-filer-chunk-size* *tramp-filer-stop-on-error*
 	  *tramp-grep-confirm-size*))

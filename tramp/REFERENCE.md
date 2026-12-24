@@ -88,29 +88,15 @@ nil (初期値) なら、%TEMP%\xyzzy-tramp に置きます。
   (setq *tramp-default-fileio-encoding* *encoding-euc-jp*)
 ```
 
-## *tramp-password-cache*
-
-```text
-non-nil (初期値) なら、入力したパスワードを覚えて、同じ相手から聞かれたときに
-使います。覚えるのはメモリの中だけで、ファイルには保存しません。xyzzy を終了
-すると消えます。
-
-nil なら覚えません。確認コードなどの 1 回限りのものは、いつも覚えません。
-```
-
-## *tramp-password-cache-expiry*
-
-```text
-入力したパスワードを覚えておく秒数です。初期値は 7200 (2 時間) です。
-nil なら、xyzzy を終了するまで覚えておきます。
-```
-
 ## tramp-clear-password-cache
 
 `tramp-clear-password-cache`
 
 ```text
-覚えているパスワードをすべて忘れます。
+覚えているパスワードをすべて忘れます。本体の `clear-secrets` と同じです。
+
+覚えるかどうかと時間は、本体の `*secret-cache*` と `*secret-cache-expiry*` で設定します。
+確認コードなどの 1 回限りのものは、いつも覚えません。
 ```
 
 ## tramp-file-name-p

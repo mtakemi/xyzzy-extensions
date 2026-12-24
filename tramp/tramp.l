@@ -26,7 +26,7 @@
 ;;;   中身は base64 で送るので、リモートに base64 コマンドが必要。
 ;;;   M-x tramp-cleanup-connections ですべての接続を閉じる。
 ;;;   M-x tramp-list-connections で接続の一覧を表示し、1 つずつ閉じられる。
-;;; - 入力したパスワードは、*tramp-password-cache-expiry* 秒 (既定は 2 時間) の間、
+;;; - 入力したパスワードは、*secret-cache-expiry* 秒 (既定は 2 時間) の間、
 ;;;   同じ接続先の同じ相手 (踏み台とその先は区別する) から聞かれたときにも使う。
 ;;;   相手が分からないとき (古い ssh の keyboard-interactive) は覚えない。sudo が
 ;;;   聞くのはログインしたユーザーのパスワードなので、ログインと同じものを使う。
@@ -34,8 +34,8 @@
 ;;;   質問できるため。踏み台を通るときは毎回聞く)。PIN や確認コードなど 1 回限りの
 ;;;   ものは覚えない。認証が済んでから覚え、覚えたものを送ってもう一度聞かれたら
 ;;;   忘れて聞き直す。ファイルには保存せず、xyzzy を終了すると消える
-;;;   (*tramp-password-cache* を nil にすると覚えない。
-;;;   M-x tramp-clear-password-cache ですべて忘れる)。
+;;;   (*secret-cache* を nil にすると覚えない。
+;;;   M-x clear-secrets ですべて忘れる)。
 ;;; - ssh は Windows 10 以降に付属する OpenSSH クライアントを使う
 ;;;   (*tramp-ssh-program*)。疑似コンソール (make-process の :pseudo-console、
 ;;;   Windows 10 1809 以降) で起動するので、パスワードやパスフレーズ、
@@ -109,10 +109,12 @@
 
 (in-package "editor")
 
+(require "secret")
+
 (export '(*tramp-ssh-program* *tramp-ssh-arguments* *tramp-cache-directory*
 	  *tramp-plink-program* *tramp-plink-arguments* *tramp-docker-program*
 	  *tramp-default-fileio-encoding*
-	  *tramp-password-cache* *tramp-password-cache-expiry* tramp-clear-password-cache
+	  tramp-clear-password-cache
 	  *tramp-use-pseudo-console* *tramp-connection-timeout*
 	  tramp-file-name-p tramp-dissect-file-name tramp-make-file-name
 	  tramp-buffer-remote-file-name tramp-revert-buffer
@@ -574,9 +576,6 @@ SHELL-ID (目印の文字列) があれば、端末を割り当てて対話用�
 ;;; 代わりに、プロンプトごとにメモリにだけ覚えておき、マクロの実行中に同じプロンプトが
 ;;; 出たら使う。覚える時間と、覚えるかどうかの設定は、ほかのパスワードと同じ。
 
-;; プロンプト → (パスワード . 覚えた時刻)
-(defvar *tramp-macro-passwords* (make-hash-table :test #'equal))
-
 ;; 1 回限りのものと、鍵のパスフレーズ (サーバーが同じ文面で質問できる) は覚えない
 (defvar *tramp-macro-password-exclude-regexp*
   "passphrase\\|パスフレーズ\\|\\bPIN\\b\\|verification\\|passcode\\|one-time\\|\\bOTP\\b")
@@ -590,21 +589,20 @@ SHELL-ID (目印の文字列) があれば、端末を割り当てて対話用�
 (defun tramp-macro-password (prompt)
   "キーボードマクロの実行中なら、PROMPT に対して覚えているパスワードを返す。"
   (when *tramp-password-retry*
-    (remhash prompt *tramp-macro-passwords*))
-  (when (and *tramp-password-cache*
+    (secret-forget :tramp-macro prompt))
+  (when (and *secret-cache*
 	     (or *tramp-macro-replay* (si:kbd-macro-running-p)))
-    (tramp-password-cache-get prompt *tramp-macro-passwords*)))
+    (secret-get :tramp-macro prompt)))
 
 (defun tramp-read-password (prompt)
   "PROMPT を表示して、入力した文字を表示せずに文字列を読む。キーボードマクロの実行中は、
 記録したときに入力したパスワードを覚えていれば、それを返す。"
   (or (tramp-macro-password prompt)
       (let ((password (tramp-read-line prompt t)))
-	(when (and *tramp-password-cache*
+	(when (and *secret-cache*
 		   (or *tramp-macro-replay* (kbd-macro-saving-p) (si:kbd-macro-running-p))
 		   (not (string-matchp *tramp-macro-password-exclude-regexp* prompt)))
-	  (setf (gethash prompt *tramp-macro-passwords*)
-		(cons password (get-universal-time))))
+	  (secret-put :tramp-macro prompt password))
 	password)))
 
 (defun tramp-read-login (prompt)
@@ -618,56 +616,11 @@ SHELL-ID (目印の文字列) があれば、端末を割り当てて対話用�
   "ファイラーが開いていれば t を返す。"
   (ignore-errors (filer-modal-p) t))
 
-(defun tramp-read-line-dialog (prompt secret)
-  "ファイラーから接続するときは、キーボードから読めないのでダイアログで入力する。"
-  (multiple-value-bind (result data)
-      (dialog-box `(dialog 0 0 235 57
-		    (:caption "リモートへの接続")
-		    (:font 9 "MS UI Gothic")
-		    (:control
-		     (:static nil ,prompt #x50020000 7 7 165 24)
-		     ;; ES_PASSWORD は #x20
-		     (:edit text nil ,(if secret #x508100a0 #x50810080) 7 34 165 14)
-		     (:button IDOK "OK" #x50010001 178 7 50 14)
-		     (:button IDCANCEL "キャンセル" #x50010000 178 24 50 14)))
-		  nil nil)
-    (unless result
-      (quit))
-    (or (cdr (assoc 'text data)) "")))
-
 (defun tramp-read-line (prompt secret)
-  "PROMPT を表示して文字列を読む。SECRET が non-nil なら入力した文字を * で表示する。
-補完の途中 (ミニバッファの中) からも呼ばれるので、read-string ではなく
-read-char で読む。"
+  "PROMPT を表示して文字列を読む。SECRET が non-nil なら入力した文字を * で表示する。"
   (when *tramp-no-prompt*
     (error "~A~%入力が必要なので、接続しません" prompt))
-  (when (tramp-filer-open-p)
-    (return-from tramp-read-line (tramp-read-line-dialog prompt secret)))
-  (let ((chars nil)
-	;; 秘密の文字は、記録中のキーボードマクロにも最近のキーにも残さない
-	(old-mode (and secret (si:set-kbd-secret-mode t))))
-    (unwind-protect
-	(loop
-	  (minibuffer-prompt "~A ~A" prompt
-			     (if secret
-				 (make-sequence 'string (length chars) :initial-element #\*)
-			       (coerce (reverse chars) 'string)))
-	  (let ((c (read-char *keyboard*)))
-	    (case c
-	      ((#\RET #\LFD)
-	       (return (coerce (reverse chars) 'string)))
-	      (#\C-g
-	       (quit))
-	      ((#\C-h #\DEL)
-	       (pop chars))
-	      (#\C-u
-	       (setq chars nil))
-	      (t
-	       (when (graphic-char-p c)
-		 (push c chars))))))
-      (when secret
-	(si:set-kbd-secret-mode old-mode))
-      (clear-minibuffer-message))))
+  (read-secret-string prompt :show (not secret) :caption "リモートへの接続"))
 
 ;;; 接続
 
@@ -692,28 +645,18 @@ read-char で読む。"
 
 ;;; パスワードを覚える
 
-(defvar *tramp-password-cache* t
-  "non-nil なら、入力したパスワードを覚えて、同じユーザーとホストの次の接続
-(ssh / plink / sudo のどれでも) に使う。ファイルには保存せず、xyzzy を
-終了すると消える。")
-
-(defvar *tramp-password-cache-expiry* 7200
-  "入力したパスワードを覚えておく秒数 (既定は 2 時間)。nil なら xyzzy を
-終了するまで覚えておく。")
-
-;; キー → (パスワード . 覚えた時刻)
-(defvar *tramp-password-cache-table* (make-hash-table :test #'equal))
-
 ;; 公開鍵認証だけでは接続できなかった接続先 (パスワードなども必要なサーバー)
 (defvar *tramp-publickey-only-failed* nil)
 
+(defun tramp-forget-publickey-only-failed ()
+  (setq *tramp-publickey-only-failed* nil))
+
+(add-hook '*clear-secrets-hook* 'tramp-forget-publickey-only-failed)
+
 (defun tramp-clear-password-cache ()
-  "覚えているパスワードをすべて忘れる。"
+  "覚えているパスワードをすべて忘れる。M-x clear-secrets と同じ。"
   (interactive)
-  (clrhash *tramp-password-cache-table*)
-  (clrhash *tramp-macro-passwords*)
-  (setq *tramp-publickey-only-failed* nil)
-  t)
+  (clear-secrets))
 
 (defun tramp-password-user-host (vec)
   "パスワードを覚えるときのキー USER@HOST#PORT を返す (USER や PORT は省くことがある)。
@@ -766,36 +709,25 @@ PIN や確認コードなど、1 回限りのものも覚えない。"
   (let ((pos (position #\@ key :from-end t)))
     (and pos (string-equal (subseq key (1+ pos)) (third vec)))))
 
-(defun tramp-password-cache-get (key &optional (table *tramp-password-cache-table*))
-  (let ((entry (gethash key table)))
-    (when entry
-      (if (or (null *tramp-password-cache-expiry*)
-	      (< (- (get-universal-time) (cdr entry)) *tramp-password-cache-expiry*))
-	  (car entry)
-	(progn
-	  (remhash key table)
-	  nil)))))
-
 (defun tramp-password (conn source line prompt &optional (text line))
   "パスワードのプロンプトに送るパスワードを返す。覚えていればそれを、
 なければ PROMPT を表示して読む。SOURCE は認証の段階 (:login か :sudo)。
 同じ段階で同じキーのパスワードをもう一度聞かれたら (間違っていたら)、
 覚えたものを忘れて読み直す。読んだパスワードは、認証が済んでから覚える
 (tramp-commit-passwords)。"
-  (let* ((key (and *tramp-password-cache* (tramp-password-cache-key conn source line text)))
+  (let* ((key (and *secret-cache* (tramp-password-cache-key conn source line text)))
 	 (sent (assoc source (tramp-connection-sent-passwords conn)))
 	 (retry (and key sent (equal (cdr sent) key)))
 	 (cached nil))
     (when retry
-      (remhash key *tramp-password-cache-table*)
+      (secret-forget :tramp key)
       ;; ログインのパスワードは sudo 用にも覚えている
       (when (eq source :login)
-	(remhash (tramp-password-user-host (tramp-connection-vec conn))
-		 *tramp-password-cache-table*)))
+	(secret-forget :tramp (tramp-password-user-host (tramp-connection-vec conn)))))
     (setq cached (and key (not retry)
 		      (or (tramp-connection-publickey-only conn)
 			  (not (string-matchp "passphrase" line)))
-		      (tramp-password-cache-get key)))
+		      (secret-get :tramp key)))
     (let ((password (or cached
 			(let ((*tramp-password-retry* (and sent (equal (cdr sent) key))))
 			  (tramp-read-password prompt)))))
@@ -816,13 +748,11 @@ PIN や確認コードなど、1 回限りのものも覚えない。"
 	(vec (tramp-connection-vec conn)))
     (dolist (x (tramp-connection-pending-passwords conn))
       (if (or (null source) (eq (car x) source))
-	  (when *tramp-password-cache*
-	    (setf (gethash (cadr x) *tramp-password-cache-table*)
-		  (cons (cddr x) (get-universal-time)))
+	  (progn
+	    (secret-put :tramp (cadr x) (cddr x))
 	    ;; sudo が聞くのは、ログインしたユーザーのパスワード
 	    (when (and (eq (car x) :login) (tramp-login-key-of-host-p vec (cadr x)))
-	      (setf (gethash (tramp-password-user-host vec) *tramp-password-cache-table*)
-		    (cons (cddr x) (get-universal-time)))))
+	      (secret-put :tramp (tramp-password-user-host vec) (cddr x))))
 	(push x rest)))
     (setf (tramp-connection-pending-passwords conn) (nreverse rest))))
 
@@ -1180,14 +1110,12 @@ TIMEOUT 秒 (nil なら無制限) たつか、ssh が終了したら nil を返�
 
 (defun tramp-cached-passphrase-p (vec)
   "VEC に接続したときに入力した鍵のパスフレーズを覚えていれば t を返す。"
-  (let ((prefix (tramp-passphrase-key-prefix vec))
-	(keys nil))
-    (maphash #'(lambda (key entry)
-		 (when (and (> (length key) (length prefix))
-			    (string= key prefix :end1 (length prefix)))
-		   (push key keys)))
-	     *tramp-password-cache-table*)
-    (and (some #'tramp-password-cache-get keys) t)))
+  (let ((prefix (tramp-passphrase-key-prefix vec)))
+    (and (find-if #'(lambda (key)
+		      (and (> (length key) (length prefix))
+			   (string= key prefix :end1 (length prefix))))
+		  (secret-keys :tramp))
+	 t)))
 
 (defun tramp-ssh-config-publickey-only-p (output)
   "ssh -G の OUTPUT で、公開鍵認証だけを使い、踏み台などを通らないなら t を返す。
@@ -1213,7 +1141,7 @@ TIMEOUT 秒 (nil なら無制限) たつか、ssh が終了したら nil を返�
       (delete-file file :if-does-not-exist :skip))))
 
 (defun tramp-use-publickey-only-p (vec)
-  (and *tramp-password-cache*
+  (and *secret-cache*
        *tramp-use-pseudo-console*
        (not (tramp-plink-p vec))
        (not (tramp-docker-p vec))

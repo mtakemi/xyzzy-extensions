@@ -9,7 +9,8 @@
 
 (in-package "editor")
 
-;; 差し込み口 (lisp/remote.l) のない xyzzy では、起動を妨げないように何もしない
-(if (find-load-path "remote")
+;; 必要なもの (lisp/remote.l と lisp/secret.l) のない古い xyzzy では、起動を妨げないように何もしない
+(if (and (find-load-path "remote")
+	 (find-load-path "secret"))
     (require "tramp-init" "tramp/tramp-init")
-  (message "tramp: この xyzzy では使えません (lisp/remote.l がありません)"))
+  (message "tramp: この xyzzy では使えません (0.2.2.300 以降の派生版が必要です)"))

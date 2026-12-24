@@ -5,14 +5,11 @@
 ;;;
 ;;; ni-autoload.l --- NetInstaller の (ni-autoload) で、xygit を使えるようにする
 ;;;
-;;; site-lisp/ni-autoload/xyzzy-extensions/xygit.l としてインストールされる。tramp より先に
-;;; 読み込まれることもあるので、tramp-init はここでも読み込む。
+;;; site-lisp/ni-autoload/xyzzy-extensions/xygit.l としてインストールされる。
 
 (in-package "editor")
 
-(if (and (find-load-path "remote")
-	 (find-load-path "tramp/tramp-init"))
-    (progn
-      (require "tramp-init" "tramp/tramp-init")
-      (require "xygit" "xygit/xygit"))
-  (message "xygit: 使うには、対応する xyzzy と tramp が必要です"))
+;; lisp/secret.l のない古い xyzzy では、起動を妨げないように何もしない
+(if (find-load-path "secret")
+    (require "xygit" "xygit/xygit")
+  (message "xygit: この xyzzy では使えません (0.2.2.300 以降の派生版が必要です)"))

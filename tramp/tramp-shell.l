@@ -190,6 +190,7 @@
 		    (setq *tramp-shell-asked* asked)
 		    (handler-case
 			(let ((*tramp-macro-replay* (tramp-shell-macro-input-p buffer)))
+			  (declare (special *tramp-macro-replay*))
 			  (tramp-shell-send-password buffer prompt))
 		      (quit (c)
 			(si:*print-condition c)))))))))

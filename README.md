@@ -5,7 +5,7 @@ xyzzy の派生版 [mtakemi/xyzzy](https://github.com/mtakemi/xyzzy)（0.2.2.300
 | フォルダ | 内容 |
 |---|---|
 | [tramp](tramp/README.md) | ssh、PuTTY の plink、Docker でつながる場所のファイルを、ローカルと同じように編集する |
-| [xygit](xygit/README.md) | xyzzy で Git を操作する画面（tramp も必要） |
+| [xygit](xygit/README.md) | xyzzy で Git を操作する画面。Emacs の [Magit](https://magit.vc/) を参考にしたもの（リモートと WSL のリポジトリでは tramp も必要） |
 
 ## 入れ方
 
@@ -19,7 +19,7 @@ xyzzy 0.2.2.300 以降に同梱の NetInstaller を使います。書庫 DLL は
    https://raw.githubusercontent.com/mtakemi/xyzzy-extensions/HEAD/packages.l
    ```
 
-2. `tramp` と `xygit` に `Enter` でマークをつけ、`I` でインストールします。バイトコンパイルも自動で行います。依存するものは自動では入らないので、`xygit` を使うときは `tramp` も選んでください。
+2. `tramp` と `xygit` に `Enter` でマークをつけ、`I` でインストールします。バイトコンパイルも自動で行います。`xygit` だけでも、手元のリポジトリなら使えます。リモートや WSL のリポジトリでも使うなら、`tramp` も選んでください（自動では入りません）。
 3. `.xyzzy` に次のように書き、xyzzy を起動し直します。`tramp-init` と `xygit` は `(ni-autoload)` が読み込むので、`load-library` の行は要りません。設定は `(ni-autoload)` より後に書きます。
 
    ```lisp
@@ -40,7 +40,7 @@ xyzzy 0.2.2.300 以降に同梱の NetInstaller を使います。書庫 DLL は
 (global-set-key '(#\C-x #\g) 'xygit-status)
 ```
 
-tramp だけを使うなら、最初の 1 行だけにします。`tramp-init` は、`xygit` や `*tramp-…*` の設定より前に書いてください。
+片方だけを使うなら、使わないほうのフォルダと行は要りません。`tramp-init` は、`xygit` や `*tramp-…*` の設定より前に書いてください。
 
 ## テスト
 

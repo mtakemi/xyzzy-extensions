@@ -899,6 +899,7 @@ FN の中で tramp-filer-retry を呼ぶと、中止しても外側でもう一�
 	      ;; 接続し直して消す
 	      (let ((*tramp-no-prompt* t)
 		    (*tramp-connection-timeout* 10))
+		(declare (special *tramp-no-prompt* *tramp-connection-timeout*))
 		(ignore-errors
 		 (tramp-send-command vec "rm -f -- \"$1\"" (list tmp)))))))))
     :ok))

@@ -40,11 +40,13 @@ https://github.com/mtakemi/xyzzy
   ("file" . "xygit-1.0.0.zip")
   ("src" . "https://github.com/mtakemi/xyzzy-extensions/releases/download/xygit-1.0.0/xygit-1.0.0.zip")
   ("sha256" . "50d109721db14b41716722180df0dcd782170c81019e0edf6e6e3068dc686922")
-  ("description" . "xyzzy で Git を操作する画面 (Magit 風)")
+  ("description" . "xyzzy で Git を操作する画面 (Emacs の Magit を参考にしたもの)")
   ("category" "Development")
-  ("depends" "tramp")
+  ("depends")
   ("changes" . "NetInstaller に対応")
-  ("notice" . "tramp も必要です (自動ではインストールされません)。
+  ("notice" . "xyzzy 0.2.2.300 以降 (派生版) が必要です。
+https://github.com/mtakemi/xyzzy
+リモートと WSL のリポジトリでは、tramp も必要です (自動ではインストールされません)。
 .xyzzy に (ni-autoload) を書いて、xyzzy を起動し直してください。
 M-x xygit-status で始めます。")
   ("install-files"

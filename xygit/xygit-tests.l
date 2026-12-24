@@ -8,8 +8,18 @@
 ;;; 1 つ上のフォルダで、次のように実行する。
 ;;;   run-tests.bat xygit\xygit-tests.l
 
-(load (merge-pathnames "../tramp/tramp-init.l" (directory-namestring *load-pathname*)))
+;; tramp は、WSL とリモートのテストだけで使う。なければ、そのテストは飛ばす
+(let ((tramp (merge-pathnames "../tramp/tramp-init.l" (directory-namestring *load-pathname*))))
+  (when (file-exist-p tramp)
+    (load tramp)))
 (load (merge-pathnames "xygit.l" (directory-namestring *load-pathname*)))
+
+(defmacro deftest-with-tramp (name args &body body)
+  "tramp の関数を使うテスト。tramp がなければ何もしない。"
+  (when (ed::modulep "tramp-init")
+    `(progn
+       (ed::xygit-require-tramp)
+       (deftest ,name ,args ,@body))))
 
 (defvar *xygit-tests-dir* nil)
 
@@ -151,7 +161,7 @@ REF は completing-read の答えのリスト、KEYS はメニューで押すキ
 	  (list *encoding-utf8n* *encoding-sjis* *encoding-euc-jp*))
   => ("utf8n" "sjis" "euc-jp"))
 
-(deftest xygit-prefetch ()
+(deftest-with-tramp xygit-prefetch ()
   "まとめて実行した結果を分ける。途中で切れていたら、受け取れたところまで使う"
   (let ((repo (ed::make-xygit-repo :kind :remote :root "/r"))
 	(output (concat "0 6 0\na\n1 2\n" "128 0 5\nfatal" "0 3 0\nab\n")))
@@ -459,7 +469,7 @@ three" "AM 新 規\X0000"))
     (xygit-tests--unicode-error #'ed::xygit-visit))
   => t)
 
-(deftest xygit-check-file-names ()
+(deftest-with-tramp xygit-check-file-names ()
   "手元と WSL の名前だけを調べる。リモートは tramp が扱える"
   (let ((name (string (unicode-char #x7bd2))))
     (mapcar #'(lambda (repo)
@@ -593,14 +603,14 @@ CANCEL-AFTER 秒たったら中止する。"
   "BODY の実行中に入力を求められたら ANSWERS を順に答える。聞かれた文面と、文字を隠すかを
 asked に入れる。"
   `(let ((answers ,answers) (asked nil))
-     (tramp-clear-password-cache)
+     (clear-secrets)
      (unwind-protect
 	 (with-fake-functions
-	     ((ed::tramp-read-line (prompt secret)
-		(push (list (substitute-string prompt "^[^:]*: " "") (and secret t)) asked)
+	     ((read-secret-string (prompt &key show caption)
+		(push (list (substitute-string prompt "^[^:]*: " "") (not show)) asked)
 		(or (pop answers) (quit))))
 	   ,@body)
-       (tramp-clear-password-cache))))
+       (clear-secrets))))
 
 (deftest xygit-askpass ()
   "記号や日本語や空白のあるパスワードが、そのまま git に渡る"
@@ -892,3 +902,70 @@ topic" "renamed" "renamed" "renamed"))
       (delete-directory dir)
       (let ((b (find-buffer "*xygit-tests*"))) (and b (delete-buffer b)))))
   => :error)
+
+(deftest xygit-answer-and-remember ()
+  "git の質問の答えは、成功したときだけ覚える。間違い、中止、ssh の質問は覚えない"
+  (with-xygit-tests-answers (list "bad" "good" "ssh1" "ssh2" "other")
+    (let ((repo (ed::make-xygit-repo :kind :local :root "C:/r")) (ed::*xygit-running* nil))
+      (flet ((run (code source text &optional cancelled)
+	       (let ((job (ed::make-xygit-job :repo repo :args '("x") :cancelled cancelled
+					      :callback #'(lambda (ok text) nil))))
+		 (push job ed::*xygit-running*)
+		 (prog1 (ed::xygit-answer job source text)
+		   (ed::xygit-finish-job job code "")))))
+	(list (run 1 "git" "Password for x: ")
+	      (run 0 "git" "Password for x: ")
+	      (run 1 "git" "Password for x: " 0)	; 中止なら、覚えたものは残す
+	      (run 1 "git" "Password for x: ")		; 間違いなら忘れる
+	      (secret-keys :xygit)
+	      (run 0 "ssh" "Password for x: ")
+	      (run 0 "ssh" "Password for x: ")
+	      (run 1 "git" "Username for y: ")
+	      (reverse (mapcar #'second asked))))))
+  => ("bad" "good" "good" "good" nil "ssh1" "ssh2" "other" (t t t t nil)))
+
+;;; tramp との関係
+
+(defmacro without-xygit-tests-tramp (&body body)
+  "BODY で tramp の関数が呼ばれたらエラーにする。"
+  `(with-fake-functions
+       ,(mapcar #'(lambda (f) `(,f (&rest args) (error "tramp が呼ばれた: ~A" ',f)))
+		'(ed::xygit-require-tramp ed::tramp-send-command ed::tramp-read-line
+		  ed::tramp-error-text ed::tramp-console-prompt))
+     ,@body))
+
+(deftest xygit-local-status-does-not-use-tramp ()
+  (without-xygit-tests-tramp
+    (with-xygit-tests-repo ()
+      (xygit-tests--commit "one" '("a.txt" "1\n"))
+      (xygit-tests--write "a.txt" "2\n")
+      (xygit-tests--open)
+      (xygit-tests--goto "変更 a.txt")
+      (ed::xygit-stage)
+      (list (xygit-tests--git "status" "--short")
+	    (handler-case (ed::xygit-do ed::xygit-repo '("no-such-command"))
+	      (error (c) (and (string-match "失敗しました" (si:*condition-string c)) t))))))
+  => ("M  a.txt" t))
+
+(deftest xygit-local-askpass-does-not-use-tramp ()
+  (without-xygit-tests-tramp
+    (with-xygit-tests-repo ()
+      (with-xygit-tests-answers (list "pw")
+	(xygit-tests--job "\"$GIT_ASKPASS\" 'Password for x: '"))))
+  => (t "pw\n"))
+
+
+(deftest xygit-needs-tramp-for-wsl ()
+  "tramp がなければ、WSL のリポジトリでは理由の分かるエラーにする"
+  (with-fake-functions
+      ((ed::modulep (name) nil)
+       (find-load-path (name) nil))
+    (handler-case (ed::xygit-require-tramp)
+      (error (c) (and (string-match "tramp が必要です" (si:*condition-string c)) t))))
+  => t)
+
+(deftest xygit-console-prompt ()
+  (mapcar #'ed::xygit-console-prompt-p
+	  (list "me@h's password: " "x\nEnter passphrase for key 'k': "
+		"Are you sure (yes/no/[fingerprint])? " "Receiving objects: 10%" "password: \ndone"))
+  => (t t t nil nil))

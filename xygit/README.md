@@ -1,21 +1,21 @@
 # xygit
 
-xyzzy で Git を操作する画面です。画面の構成とキー操作は Emacs の [Magit](https://magit.vc/) に合わせていますが、Magit のコードは使わず、新しく書いています。Magit のすべての機能があるわけではありません。
+xyzzy で Git を操作する画面です。Emacs の [Magit](https://magit.vc/) を参考にして作りました。画面の構成とキー操作は Magit に合わせていますが、Magit のコードは使わず、新しく書いています。Magit のすべての機能があるわけではありません。
 
 ## 必要なもの
 
 - xyzzy の[派生版](https://github.com/mtakemi/xyzzy)（0.2.2.300 以降）。オリジナルの 0.2.2.235 では動きません。
-- 拡張の [tramp](../tramp/README.md)。手元のリポジトリだけを使うときも必要です。
+- リモート（`/ssh:`・`/docker:` など）と WSL のリポジトリを使うときは、拡張の [tramp](../tramp/README.md)。その接続を通して git を動かします。手元のリポジトリだけなら要りません。
 - git 2.26 以降（`--pathspec-from-file` を使います）。リモートや WSL のリポジトリでは、その中の git を使います。
 
 ## 入れ方
 
 NetInstaller で入れる方法は、[1 つ上の README](https://github.com/mtakemi/xyzzy-extensions#readme) にあります。
 
-手作業で入れるときは、`tramp` と `xygit` のフォルダを `site-lisp` に置き、`.xyzzy` に次のように書きます。
+手作業で入れるときは、`xygit` のフォルダ（リモートや WSL でも使うなら `tramp` のフォルダも）を `site-lisp` に置き、`.xyzzy` に次のように書きます。
 
 ```lisp
-(load-library "tramp/tramp-init")
+(load-library "tramp/tramp-init")  ; tramp も使うとき
 (load-library "xygit/xygit")
 (global-set-key '(#\C-x #\g) 'xygit-status)
 ```
@@ -63,7 +63,7 @@ NetInstaller で入れる方法は、[1 つ上の README](https://github.com/mta
 - **入力**: git や ssh がユーザー名、パスワード、鍵のパスフレーズ、ホスト鍵の確認を求めると、ミニバッファで聞きます。リモートや WSL の中の git でも同じです。`C-g` を押すと、その git を中止します。
 - **中止**: xygit の画面で `C-g` を押すと、動いている git を中止します。すぐに止まらなければ、もう一度 `C-g` を押すか、3 秒ほど待つと強制的に止めます。コミットメッセージの画面でも使えます。
 
-git が聞いたユーザー名とパスワードは、成功したときだけ、メモリに覚えます（ファイルには保存しません）。時間や、覚えるかどうかは tramp と同じ設定（`*tramp-password-cache-expiry*`、`*tramp-password-cache*`）で、`M-x tramp-clear-password-cache` で忘れます。ssh が聞いたもの（パスワードやパスフレーズ）は、サーバーが文面を偽れるので覚えません。何度も聞かれて困るときは ssh-agent を使ってください。
+git が聞いたユーザー名とパスワードは、成功したときだけ、メモリに 2 時間覚えます（ファイルには保存しません）。覚えるかどうかと時間は、本体の設定（`*secret-cache*`、`*secret-cache-expiry*`）で変えられます。`M-x clear-secrets` で忘れます。ssh が聞いたもの（パスワードやパスフレーズ）は、サーバーが文面を偽れるので覚えません。何度も聞かれて困るときは ssh-agent を使ってください。
 
 プッシュを中止しても、サーバーがすでに受け取っていることがあります。フェッチして確かめてください。
 

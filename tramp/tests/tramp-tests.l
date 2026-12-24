@@ -268,9 +268,9 @@
 (defmacro with-tramp-password-cache ((&key (expiry 7200) (enable t)) &body body)
   "空のパスワードの表で BODY を実行する。ed::tramp-read-password は *answers* を
 順に返し、聞いたプロンプトを *asked* に集める。現在の時刻は *now*。"
-  `(let ((ed::*tramp-password-cache-table* (make-hash-table :test #'equal))
-	 (*tramp-password-cache* ,enable)
-	 (*tramp-password-cache-expiry* ,expiry)
+  `(let ((ed::*secret-table* (make-hash-table :test #'equal))
+	 (*secret-cache* ,enable)
+	 (*secret-cache-expiry* ,expiry)
 	 (*asked* nil)
 	 (*now* 1000))
      (declare (special *asked* *now* *answers*))
@@ -323,7 +323,7 @@
 		  (reverse *asked*)
 		  ;; 踏み台だけにパスワードを入力したときは、sudo には使わない
 		  (let ((c (tramp-tests--conn "/ssh:me@other:/")))
-		    (setf (gethash "me@other|me@jump" ed::*tramp-password-cache-table*)
+		    (setf (gethash (list :tramp "me@other|me@jump") ed::*secret-table*)
 			  (cons "jump-pw" 1000))
 		    (ed::tramp-password c :login "me@jump's password:" "p")
 		    (ed::tramp-commit-passwords c :login)
@@ -363,7 +363,7 @@
 	    (c2 (tramp-tests--conn "/plink:me@host|sudo::/")))
 	(values (ed::tramp-password c1 :login "me@host's password:" "p1")
 		;; 認証が済むまでは覚えない
-		(hash-table-count ed::*tramp-password-cache-table*)
+		(length (secret-keys :tramp))
 		(progn
 		  (ed::tramp-commit-passwords c1 nil)
 		  (list (ed::tramp-password c2 :login "me@host's password:" "p2")
@@ -386,10 +386,10 @@
 	(values (ed::tramp-password c2 :login "me@host's password:" "p2")
 		(ed::tramp-password c2 :login "me@host's password:" "p3")
 		;; 認証が済むまでは、古いものも新しいものも覚えていない
-		(hash-table-count ed::*tramp-password-cache-table*)
+		(length (secret-keys :tramp))
 		(progn
 		  (ed::tramp-commit-passwords c2 :login)
-		  (ed::tramp-password-cache-get "me@host"))
+		  (secret-get :tramp "me@host"))
 		(reverse *asked*)))))
   => "old"
   => "new"
@@ -398,24 +398,24 @@
   => ("p1" "p3"))
 
 (deftest tramp-password-cache-expiry ()
-  "*tramp-password-cache-expiry* 秒たったら忘れる。nil なら忘れない"
+  "*secret-cache-expiry* 秒たったら忘れる。nil なら忘れない"
   (let ((*answers* '("a" "b")))
     (declare (special *answers* *now*))
     (with-tramp-password-cache (:expiry 7200)
       (let ((c (tramp-tests--conn "/ssh:me@host:/")))
 	(ed::tramp-password c :login "me@host's password:" "p")
 	(ed::tramp-commit-passwords c nil)
-	(values (progn (setq *now* (+ 1000 7199)) (ed::tramp-password-cache-get "me@host"))
-		(progn (setq *now* (+ 1000 7200)) (ed::tramp-password-cache-get "me@host"))
-		(let ((*tramp-password-cache-expiry* nil))
-		  (setf (gethash "x@h" ed::*tramp-password-cache-table*) (cons "z" 0))
-		  (ed::tramp-password-cache-get "x@h"))))))
+	(values (progn (setq *now* (+ 1000 7199)) (secret-get :tramp "me@host"))
+		(progn (setq *now* (+ 1000 7200)) (secret-get :tramp "me@host"))
+		(let ((*secret-cache-expiry* nil))
+		  (setf (gethash (list :tramp "x@h") ed::*secret-table*) (cons "z" 0))
+		  (secret-get :tramp "x@h"))))))
   => "a"
   => nil
   => "z")
 
 (deftest tramp-password-cache-disabled ()
-  "*tramp-password-cache* が nil なら覚えない。1 回限りのものは覚えない"
+  "*secret-cache* が nil なら覚えない。1 回限りのものは覚えない"
   (let ((*answers* '("a" "b" "1" "2")))
     (declare (special *answers*))
     (values
@@ -424,13 +424,13 @@
 	 (ed::tramp-password c :login "me@host's password:" "p")
 	 (ed::tramp-commit-passwords c nil)
 	 (list (ed::tramp-password (tramp-tests--conn "/ssh:me@host:/") :login "me@host's password:" "p")
-	       (hash-table-count ed::*tramp-password-cache-table*))))
+	       (length (secret-keys :tramp)))))
      (with-tramp-password-cache ()
        (let ((c (tramp-tests--conn "/ssh:me@host:/")))
 	 (ed::tramp-password c :login "Verification code:" "p")
 	 (ed::tramp-commit-passwords c nil)
 	 (list (ed::tramp-password (tramp-tests--conn "/ssh:me@host:/") :login "Verification code:" "p")
-	       (hash-table-count ed::*tramp-password-cache-table*))))))
+	       (length (secret-keys :tramp)))))))
   => ("b" 0)
   => ("2" 0))
 
@@ -463,7 +463,7 @@
 		(ed::tramp-password publickey :login line "p2")
 		(ed::tramp-password normal :login line "p3")
 		;; sudo のパスワードにはしない
-		(ed::tramp-password-cache-get "me@host")
+		(secret-get :tramp "me@host")
 		(reverse *asked*))))))
   => (nil t nil "phrase" "typed" nil ("p1" "p3")))
 
@@ -492,7 +492,7 @@
 	(ed::*tramp-publickey-only-failed* nil)
 	(vec (tramp-dissect-file-name "/ssh:me@host:/")))
     (with-tramp-password-cache ()
-      (setf (gethash "me@host|passphrase:x" ed::*tramp-password-cache-table*) (cons "p" 1000))
+      (setf (gethash (list :tramp "me@host|passphrase:x") ed::*secret-table*) (cons "p" 1000))
       (with-fake-functions
 	  ((ed::tramp-ssh-config-output (vec) "preferredauthentications publickey\n")
 	   (ed::tramp-open-connection-2 (vec publickey-only shell)
@@ -516,11 +516,16 @@
   => (:connected :connected (t nil nil) "Connection timed out" (t)))
 
 (deftest tramp-clear-password-cache ()
-  (let ((ed::*tramp-password-cache-table* (make-hash-table :test #'equal)))
-    (setf (gethash "me@host" ed::*tramp-password-cache-table*) (cons "pw" 0))
-    (tramp-clear-password-cache)
-    (hash-table-count ed::*tramp-password-cache-table*))
-  => 0)
+  "clear-secrets と同じで、ほかの区分も、公開鍵認証だけでは接続できなかった記録も忘れる"
+  (let ((ed::*secret-table* (make-hash-table :test #'equal)))
+    (mapcar #'(lambda (fn)
+		(secret-put :tramp "me@host" "pw")
+		(secret-put :xygit "x" "pw")
+		(setq ed::*tramp-publickey-only-failed* '("h"))
+		(funcall fn)
+		(list (hash-table-count ed::*secret-table*) ed::*tramp-publickey-only-failed*))
+	    '(tramp-clear-password-cache clear-secrets)))
+  => ((0 nil) (0 nil)))
 
 (deftest tramp-cleanup-connections-closes-all ()
   "接続がいくつあっても、すべて閉じる"
@@ -1730,7 +1735,7 @@ FILES と RESULT はファイラーの戻り値。"
   => ("my.app: " "root@my.app: " "my: "))
 
 (deftest tramp-docker-no-publickey ()
-  (let ((*tramp-password-cache* t) (*tramp-use-pseudo-console* t))
+  (let ((*secret-cache* t) (*tramp-use-pseudo-console* t))
     (with-fake-functions ((ed::tramp-cached-passphrase-p (vec) (error "called")))
       (ed::tramp-use-publickey-only-p (tramp-dissect-file-name "/docker:web:/"))))
   => nil)
@@ -1845,9 +1850,9 @@ FILES と RESULT はファイラーの戻り値。"
 ;;; キーボードマクロの記録中と実行中のパスワード
 
 (defmacro with-tramp-macro-tests ((&key saving running input) &body body)
-  `(let ((ed::*tramp-macro-passwords* (make-hash-table :test #'equal))
-	 (*tramp-password-cache* t)
-	 (*tramp-password-cache-expiry* 7200)
+  `(let ((ed::*secret-table* (make-hash-table :test #'equal))
+	 (*secret-cache* t)
+	 (*secret-cache-expiry* 7200)
 	 (saving ,saving) (running ,running) (typed ,input) (asked 0))
      (with-fake-functions
 	 ((kbd-macro-saving-p () saving)
@@ -1888,11 +1893,11 @@ FILES と RESULT はファイラーの戻り値。"
 	       (> asked n))))
       (list (again "a: Verification code:")
 	    (again "a: Enter passphrase for key 'x':")
-	    (let ((*tramp-password-cache* nil)) (again "b: Password:"))
-	    (let ((*tramp-password-cache-expiry* -1)) (again "c: Password:"))
+	    (let ((*secret-cache* nil)) (again "b: Password:"))
+	    (let ((*secret-cache-expiry* -1)) (again "c: Password:"))
 	    (progn (ed::tramp-read-password "d: Password:")
 	      (tramp-clear-password-cache)
-	      (hash-table-count ed::*tramp-macro-passwords*)))))
+	      (length (secret-keys :tramp-macro))))))
   => (t t t t 0))
 
 (deftest tramp-read-line-secret-mode ()
@@ -1927,14 +1932,14 @@ FILES と RESULT はファイラーの戻り値。"
   "tramp などを読み込む前に、.xyzzy (user パッケージ) で設定しても読み込める"
   (eval-in-another-xyzzy
    '(let ((*package* (find-package "user")))
-      (dolist (s '("(setq *tramp-password-cache-expiry* 3600)"
+      (dolist (s '("(setq *secret-cache-expiry* 3600)"
 		   "(setq *tramp-filer-stop-on-error* t)"
 		   "(setq *open-terminal-use-windows-terminal* nil)"
 		   "(require \"tramp-filer\")"
 		   "(require \"terminal\")"))
 	(eval (read-from-string s)))
       (eval (read-from-string
-	     "(list *tramp-password-cache-expiry* *tramp-filer-stop-on-error* *open-terminal-use-windows-terminal*)")))
+	     "(list *secret-cache-expiry* *tramp-filer-stop-on-error* *open-terminal-use-windows-terminal*)")))
    :options *tramp-tests-options*)
   => (3600 t nil))
 

@@ -112,7 +112,7 @@ NetInstaller で入れる方法は、[1 つ上の README](https://github.com/mta
 
 - 1 回限りの確認コードなどは覚えません。
 - 鍵のパスフレーズは、踏み台を通る接続と `/plink:` では、接続のたびに入力します。
-- すぐに忘れさせるには、`M-x tramp-clear-password-cache` を実行します。
+- すぐに忘れさせるには、`M-x clear-secrets` を実行します。
 - キーボードマクロの記録中に入力しても、マクロには残りません。実行したときは、覚えている間なら自動で入力されます。
 
 ### ssh-agent を使う
@@ -149,10 +149,10 @@ ssh-add 鍵のファイル
 
 ```lisp
 ;; パスワードを覚える時間 (秒)。既定は 2 時間
-(setq *tramp-password-cache-expiry* 3600)
+(setq *secret-cache-expiry* 3600)
 
 ;; パスワードを覚えない
-(setq *tramp-password-cache* nil)
+(setq *secret-cache* nil)
 
 ;; ファイラで失敗したファイルを、1 つずつ確認する
 (setq *tramp-filer-stop-on-error* t)

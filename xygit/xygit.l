@@ -5,12 +5,12 @@
 ;;;
 ;;; xygit.l --- xyzzy で Git を操作する画面
 ;;;
-;;; 画面の構成とキー操作は Emacs の Magit に合わせているが、Magit のコードは使わずに
-;;; 新しく書いたもの。使い方は README.md を参照。
+;;; Emacs の Magit (https://magit.vc/) を参考にした。画面の構成とキー操作は Magit に合わせて
+;;; いるが、Magit のコードは使わずに新しく書いたもの。使い方は README.md を参照。
 ;;;
 ;;; 構成
 ;;; - git の実行 (xygit-run / xygit-start)。リポジトリの場所によって、ローカルの git、
-;;;   WSL の中の git、リモート (lisp/tramp.l の接続) の git を使う。
+;;;   WSL の中の git、リモートの git を使う。WSL とリモートでは、拡張の tramp が要る。
 ;;; - git の出力の解析 (xygit-parse-status / xygit-parse-diff)。
 ;;; - 画面 (xygit-render)。バッファの内容は、覚えているデータから毎回作り直す。どこに何が
 ;;;   あるかは xygit-items (xygit-item のリスト) で調べる。
@@ -23,9 +23,9 @@
 
 (provide "xygit")
 
-(require "tramp")
-
 (in-package "editor")
+
+(require "secret")
 
 (export '(xygit-status magit-status xygit-log xygit-log-buffer-file xygit-dispatch xygit-cancel
 	  xygit-mode xygit-commit-mode *xygit-mode-hook* *xygit-commit-mode-hook*
@@ -158,6 +158,58 @@
 (defun xygit-first-line (string)
   (or (find-if #'(lambda (l) (string-match "[^ \t\r]" l)) (xygit-lines string)) ""))
 
+;;; tramp
+;;;
+;;; tramp が要るのは、リモートと WSL のリポジトリだけ。使うときに読み込む。手元のリポジトリの
+;;; 処理では、tramp の関数を呼ばないこと。
+
+(defun xygit-require-tramp ()
+  "tramp を読み込む。入っていなければエラーにする。"
+  (unless (modulep "tramp")
+    (cond ((modulep "tramp-init"))
+	  ((find-load-path "tramp/tramp-init")
+	   (require "tramp-init" "tramp/tramp-init"))
+	  (t
+	   (error "WSL とリモートのリポジトリを扱うには、拡張の tramp が必要です")))
+    (require "tramp")))
+
+;;; 疑似コンソールの出力
+
+(defun xygit-strip-escape-sequences (string)
+  "疑似コンソールの出力から、エスケープシーケンスと CR を取り除く。"
+  (let* ((esc (string (code-char 27)))
+	 (bel (string (code-char 7)))
+	 ;; OSC (ESC ] ... BEL か ESC \)、CSI (ESC [ ... 終端文字)、その他の ESC x
+	 (s (substitute-string string
+			       (concat esc "\\][^" bel esc "]*\\(" bel "\\|" esc "\\\\\\)")
+			       "")))
+    (setq s (substitute-string s (concat esc "\\[[0-9;?]*[ -/]*[@-~]") ""))
+    (setq s (substitute-string s (concat esc "[@-_]") ""))
+    (remove #\RET s)))
+
+(defvar *xygit-console-prompt-regexp*
+  "(yes/no[^)\n]*)\\? *$\\|\\([Pp]assword\\|[Pp]assphrase\\|PIN\\|[Vv]erification code\\|[Pp]asscode\\)[^\n]*: *$"
+  "Windows の ssh が疑似コンソールに出す質問 (最後の行) の正規表現。")
+
+(defun xygit-console-prompt-p (text)
+  "疑似コンソールの出力 TEXT の最後の行が質問なら t を返す。"
+  (let* ((s (xygit-strip-escape-sequences text))
+	 (pos (position #\LFD s :from-end t)))
+    (and (string-match *xygit-console-prompt-regexp*
+		       (string-trim " " (subseq s (if pos (1+ pos) 0))))
+	 t)))
+
+(defun xygit-error-text (output)
+  "OUTPUT から、エラーメッセージに出す最後の数行を取り出す。"
+  (let* ((max 2000)
+	 (cut (> (length output) max))
+	 (lines (split-string (if cut (subseq output (- (length output) max)) output)
+			      #\LFD)))
+    ;; 途中から始まる行
+    (when cut
+      (pop lines))
+    (format nil "~{~A~^~%~}" (last lines 10))))
+
 ;;; リポジトリ
 
 (defstruct xygit-repo
@@ -201,7 +253,7 @@
 ;;; git の実行
 
 (defun xygit-command-line (args)
-  (let ((line (format nil "~{~A~^ ~}" (mapcar #'tramp-windows-quote args))))
+  (let ((line (format nil "~{~A~^ ~}" (mapcar #'quote-command-argument args))))
     (unless (si:shift-jis-string-p line)
       (error "Shift_JIS にない文字を含むので、git に渡せません~%~A" line))
     line))
@@ -220,7 +272,7 @@
   "REPO で git を ARGS で実行するプログラムと引数のリストを返す。"
   (let ((git-args (xygit-full-arguments args)))
     (if (eq (xygit-repo-kind repo) :wsl)
-	(append (list (tramp-wsl-program) "-d" (third (xygit-repo-vec repo))
+	(append (list (wsl-program) "-d" (third (xygit-repo-vec repo))
 		      "--cd" (xygit-repo-root repo) "--exec" "env")
 		(mapcar #'(lambda (x) (concat (car x) "=" (cdr x))) *xygit-environment*)
 		(cons "git" git-args))
@@ -315,7 +367,7 @@
 	     (si:base64-decode output)))
     (multiple-value-bind (code output)
 	(xygit-run-process repo nil (xygit-encode script)
-			   (list (tramp-wsl-program) "-d" (third (xygit-repo-vec repo))
+			   (list (wsl-program) "-d" (third (xygit-repo-vec repo))
 				 "--cd" (xygit-repo-root repo) "--exec" "sh"))
       (and (eql code 0)
 	   output))))
@@ -391,7 +443,7 @@
     (setq need-not-save t)
     (setq buffer-read-only nil)
     (goto-char (point-max))
-    (insert (format nil "$ git ~{~A~^ ~}~%" (mapcar #'tramp-windows-quote args)))
+    (insert (format nil "$ git ~{~A~^ ~}~%" (mapcar #'quote-command-argument args)))
     (let ((text (string-right-trim "\r\n" (substitute-string text "\r" "\n"))))
       (unless (string= text "")
 	(insert text "\n")))
@@ -410,7 +462,7 @@
 (defun xygit-failed (args text)
   (error "git ~A に失敗しました~%~A~%~%くわしくは $ で確認できます"
 	 (or (find-if #'(lambda (a) (not (string-match "^-" a))) args) "")
-	 (tramp-error-text text)))
+	 (xygit-error-text text)))
 
 (defun xygit-do (repo args &optional input)
   "変更を加える git のコマンドを実行する。記録に残し、失敗したらエラーにする。"
@@ -530,11 +582,10 @@
 	(setq text (concat "中止しました\n" text)))
       ;; 間違えたパスワードを使い続けないように、成功したときだけ覚える
       (dolist (x (xygit-job-passwords job))
-	(if (and ok *tramp-password-cache*)
-	    (setf (gethash (car x) *tramp-password-cache-table*)
-		  (cons (cdr x) (get-universal-time)))
+	(if ok
+	    (secret-put :xygit (car x) (cdr x))
 	  (unless cancelled
-	    (remhash (car x) *tramp-password-cache-table*))))
+	    (secret-forget :xygit (car x)))))
       (setf (xygit-job-passwords job) nil)
       (setf (xygit-job-console job) "")
       (when (and (eq (xygit-repo-kind repo) :wsl)
@@ -605,15 +656,15 @@
 		(string-match *xygit-yes-no-regexp* text))
 	   (if (yes-or-no-p "~A~%~A" name text) "yes" "no"))
 	  ((string/= source "git")
-	   (tramp-read-line prompt t))
+	   (read-secret-string prompt :caption "xygit"))
 	  (t
 	   (let* ((key (format nil "xygit ~A: ~A"
 			       (xygit-repo-file-name (xygit-job-repo job) "") text))
 		  ;; 同じことをもう一度聞かれたら、前の答えは間違い
 		  (again (assoc key (xygit-job-passwords job) :test #'equal))
-		  (answer (or (and (not again) *tramp-password-cache*
-				   (tramp-password-cache-get key))
-			      (tramp-read-line prompt (not (string-match "^Username " text))))))
+		  (answer (or (and (not again) (secret-get :xygit key))
+			      (read-secret-string prompt :show (string-match "^Username " text)
+						  :caption "xygit"))))
 	     (setf (xygit-job-passwords job)
 		   (cons (cons key answer) (delete again (xygit-job-passwords job))))
 	     answer)))))
@@ -716,7 +767,7 @@
   ;; git を探して、その子プロセスごと止める。止まったら sentinel が呼ばれる
   (handler-case
       (call-process
-       (concat (tramp-windows-quote
+       (concat (quote-command-argument
 		(merge-pathnames "System32/WindowsPowerShell/v1.0/powershell.exe"
 				 (si:getenv "SystemRoot")))
 	       (format nil " -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*xygit.job=~A*' } | ForEach-Object { taskkill.exe /F /T /PID $_.ProcessId }\""
@@ -746,10 +797,9 @@
 		     (xygit-parse-question (xygit-read-bytes file)))
 	       (delete-file file :if-does-not-exist :skip))
 	      ((and (not (xygit-job-askpass-used job))
-		    (member (tramp-console-prompt (xygit-job-console job))
-			    '(:yes-no :password)))
+		    (xygit-console-prompt-p (xygit-job-console job)))
 	       (setf (xygit-job-question job)
-		     (cons "ssh" (tramp-strip-escape-sequences (xygit-job-console job))))
+		     (cons "ssh" (xygit-strip-escape-sequences (xygit-job-console job))))
 	       (setf (xygit-job-console job) ""))))
       (xygit-answer-question
        job #'(lambda (answer)
@@ -890,6 +940,7 @@
 	(start (get-internal-real-time))
 	;; 接続が切れていたらつなぎ直すが、ここではパスワードを聞かない
 	(*tramp-no-prompt* t))
+    (declare (special *tramp-no-prompt*))
     (unless (and conn (tramp-connection-busy conn))
       (cond ((xygit-overdue-p job 3)
 	     (xygit-signal-remote job "KILL"))
@@ -917,6 +968,7 @@
 		     (+ now (min (* 5 internal-time-units-per-second)
 				 (* 4 (- now start))))))))
       (let ((*tramp-no-prompt* nil))
+	(declare (special *tramp-no-prompt*))
 	(xygit-answer-question
 	 job #'(lambda (answer)
 		 (xygit-send-script job *xygit-answer-script*
@@ -949,10 +1001,13 @@
 
 (defun xygit-directory-location ()
   "カレントバッファのディレクトリを (種類 パス VEC) で返す。"
-  (let ((vec (tramp-buffer-directory-vec (selected-buffer))))
+  ;; tramp を読み込んでいなければ、リモートのバッファもない
+  (let ((vec (and (modulep "tramp") (tramp-buffer-directory-vec (selected-buffer)))))
     (cond (vec
 	   (list :remote (tramp-remote-path vec) vec))
-	  ((setq vec (tramp-wsl-vec (default-directory)))
+	  ((wsl-file-name-p (default-directory))
+	   (xygit-require-tramp)
+	   (setq vec (tramp-wsl-vec (default-directory)))
 	   (list :wsl (fifth vec) vec))
 	  (t
 	   (list :local (default-directory) nil)))))
@@ -980,7 +1035,7 @@
 		 (error "~A~%~A" (xygit-repo-file-name repo "")
 			(if (string= err "")
 			    "作業ツリーのないリポジトリには対応していません"
-			  (tramp-error-text err))))))))))
+			  (xygit-error-text err))))))))))
 
 ;;; 状態の解析
 
@@ -1274,7 +1329,7 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
 	  (xygit-run xygit-repo (append '("diff") (if (eq area :staged) '("--cached"))
 					*xygit-diff-options*))
 	(unless (eql code 0)
-	  (error "~A" (tramp-error-text err)))
+	  (error "~A" (xygit-error-text err)))
 	(setq cached (cons area (xygit-parse-diff out)))
 	(push cached xygit-diffs)))
     (cdr cached)))
@@ -1546,7 +1601,7 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
   (multiple-value-bind (code out err)
       (xygit-run repo *xygit-status-arguments*)
     (unless (eql code 0)
-      (error "~A" (tramp-error-text err)))
+      (error "~A" (xygit-error-text err)))
     (let* ((status (xygit-parse-status (xygit-decode out)))
 	   (upstream (xygit-status-upstream status))
 	   (stashes (xygit-output repo *xygit-stash-arguments*)))
@@ -1569,7 +1624,7 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
 			       "--date=short" "--format=%x01%h%x01%D%x01%s%x01%an%x01%ad")
 			 args '("--") paths))
     (unless (eql code 0)
-      (error "~A" (tramp-error-text err)))
+      (error "~A" (xygit-error-text err)))
     (let* ((commits 0)
 	   (lines (mapcar #'(lambda (l)
 			      (let ((x (split-string l (code-char 1) t)))
@@ -1595,7 +1650,7 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
 				    (list (concat commit "^1") commit "--"))
 			  (append '("show" "--format=") *xygit-diff-options* (list commit "--"))))
       (unless (eql code 0)
-	(error "~A" (tramp-error-text err)))
+	(error "~A" (xygit-error-text err)))
       (list :title (format nil "コミット ~A" commit)
 	    :text (if merge
 		      (concat text "\n(1 番目の親との差分)\n")
@@ -1606,7 +1661,7 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
   (multiple-value-bind (code out err)
       (xygit-run repo (append '("diff") *xygit-diff-options* args '("--")))
     (unless (eql code 0)
-      (error "~A" (tramp-error-text err)))
+      (error "~A" (xygit-error-text err)))
     (let ((diffs (xygit-parse-diff out)))
       (list :title title :text (if diffs "" "差分はありません\n") :diffs diffs))))
 
@@ -2043,7 +2098,7 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
     ;; 競合しているときや、名前とメールアドレスの設定がないときなど
     (unless (or (eql code 0)
 		(yes-or-no-p "捨てる変更の控えを作れませんでした。捨てると戻せません。続けますか?~%~%~A"
-			     (tramp-error-text err)))
+			     (xygit-error-text err)))
       (quit))
     (let ((hash (and (eql code 0)
 		     (string-right-trim "\r\n" (xygit-decode out)))))
@@ -2195,8 +2250,6 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
   $    実行した git のコマンドと出力
   C-g  動いている git を中止
 ")))
-
-;;; 入力
 
 (defun xygit-check-ref (name)
   (when (or (null name) (string= name "") (string-match "^-" name)
