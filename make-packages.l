@@ -1,5 +1,8 @@
 ;;; -*- Mode: Lisp; Package: EDITOR; Encoding: utf-8 -*-
 ;;;
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
+;;;
 ;;; make-packages.l --- NetInstaller で配布する zip を作り、packages.l にハッシュを書く
 ;;;
 ;;; make-packages.bat から使う。packages.l のパッケージごとに、install-files に書いた

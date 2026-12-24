@@ -1,5 +1,8 @@
 ;;; -*- Mode: Lisp; Package: EDITOR; Encoding: utf-8 -*-
 ;;;
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
+;;;
 ;;; ni-autoload.l --- NetInstaller の (ni-autoload) で、tramp を使えるようにする
 ;;;
 ;;; site-lisp/ni-autoload/xyzzy-extensions/tramp.l としてインストールされる。

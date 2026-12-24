@@ -1,5 +1,8 @@
 ;;; -*- Mode: Lisp; Package: user; Encoding: utf-8 -*-
 ;;;
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
+;;;
 ;;; リモートの Grep・置換・ファイル名の検索 (tramp-grep.l) の確認。
 ;;; リモートの代わりに tramp-send-command を差し替えて、応答を返す。
 

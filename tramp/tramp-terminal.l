@@ -1,6 +1,7 @@
 ;;; -*- Mode: Lisp; Package: EDITOR; Encoding: utf-8 -*-
 ;;;
-;;; This file is part of xyzzy.
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
 ;;;
 ;;; tramp-terminal.l --- リモートのシェルを端末で開くコマンド
 ;;;

@@ -1,5 +1,8 @@
 ;;; -*- Mode: Lisp; Package: EDITOR; Encoding: utf-8 -*-
 ;;;
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
+;;;
 ;;; ni-install.l --- NetInstaller が、tramp をインストールしたあとに読み込む
 ;;;
 ;;; バイトコンパイルして、できた .lc をインストール済みファイルの一覧に加える (加えないと、

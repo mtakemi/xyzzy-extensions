@@ -1,5 +1,8 @@
 ;;; -*- Mode: Lisp; Package: EDITOR; Encoding: utf-8 -*-
 ;;;
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
+;;;
 ;;; xygit.l --- xyzzy で Git を操作する画面
 ;;;
 ;;; 画面の構成とキー操作は Emacs の Magit に合わせているが、Magit のコードは使わずに

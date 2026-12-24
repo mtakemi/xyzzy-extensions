@@ -1,4 +1,8 @@
 ;;; -*- Mode: Lisp; Package: user; Encoding: utf-8 -*-
+;;;
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
+;;;
 ;;; tramp-tests.l
 ;;;
 ;;; tramp.l (/ssh:HOST:PATH のファイルを ssh で編集する) のテスト。

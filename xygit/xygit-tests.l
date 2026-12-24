@@ -1,5 +1,8 @@
 ;;; -*- Mode: Lisp; Package: user; Encoding: utf-8 -*-
 ;;;
+;;; Copyright (C) 2026 m.takemi
+;;; SPDX-License-Identifier: GPL-3.0-or-later
+;;;
 ;;; xygit.l のテスト。実際の git で、一時フォルダにリポジトリを作って確かめる。
 ;;;
 ;;; 1 つ上のフォルダで、次のように実行する。

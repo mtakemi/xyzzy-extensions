@@ -73,3 +73,9 @@ run-tests.bat tramp\tests\tramp-grep-tests.l
 3. zip をダウンロードできることを確かめてから、`packages.l` を push します。先に push すると、利用者には、まだない版が「更新あり」と表示されます。
 
 公開した zip は差し替えないでください。ハッシュが合わなくなり、インストールできなくなります。直すときは版を上げます。
+
+## ライセンス
+
+[GNU General Public License](LICENSE) のバージョン 3、またはそれ以降（GPL-3.0-or-later）です。参考にした Emacs の [TRAMP](https://www.gnu.org/software/tramp/) と [Magit](https://magit.vc/) に合わせています。
+
+Copyright (C) 2026 m.takemi
