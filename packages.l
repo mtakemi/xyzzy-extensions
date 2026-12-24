@@ -3,7 +3,7 @@
 ; 公開するときは、変えたパッケージの "version" と "time" (universal-time) を上げる。time が増えると
 ; 更新と判定される。"file"、"src"、"sha256" は CI が加えるので、書かない。手順は README.md。
 ; ファイルを増やしたら "install-files" と、各フォルダの ni-install.l にも加える。
-("name" . "xyzzy-extensions")
+("name" . "mtakemi/xyzzy-extensions")
 ("author" . "mtakemi")
 ("url" . "https://github.com/mtakemi/xyzzy-extensions")
 ("description" . "xyzzy 0.2.2.300 以降 (派生版) の拡張")
