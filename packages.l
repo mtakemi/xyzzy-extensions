@@ -32,12 +32,12 @@ https://github.com/mtakemi/xyzzy
    ("tramp/REFERENCE.md" . "site-lisp/tramp/"))
   ("load-after-install" . "site-lisp/tramp/ni-install.l"))
  (("name" . "xygit")
-  ("version" . "1.0.0")
-  ("time" . 4007026800)
+  ("version" . "1.0.1")
+  ("time" . 4007152894)
   ("description" . "xyzzy で Git を操作する画面 (Emacs の Magit を参考にしたもの)")
   ("category" "Development")
   ("depends")
-  ("changes" . "NetInstaller に対応")
+  ("changes" . "status の画面で q を押しても閉じないのを修正")
   ("notice" . "xyzzy 0.2.2.300 以降 (派生版) が必要です。
 https://github.com/mtakemi/xyzzy
 リモートと WSL のリポジトリでは、tramp も必要です (自動ではインストールされません)。

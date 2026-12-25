@@ -116,6 +116,13 @@ REF は completing-read の答えのリスト、KEYS はメニューで押すキ
     (sleep-for 0.05)
     (do-events)))
 
+(defun xygit-tests--wait-for-file (name)
+  "リポジトリに NAME のファイルができるまで待つ。10 秒たってもできなければエラー。"
+  (dotimes (i 200 (error "~A ができません" name))
+    (when (file-exist-p (xygit-tests--path name)) (return))
+    (sleep-for 0.05)
+    (do-events)))
+
 (defun xygit-tests--numbers (from to &rest changes)
   "FROM から TO までの数を 1 行ずつ書いた文字列。CHANGES ((番号 文字列) ...) の行は置き換える。"
   (with-output-to-string (o)
@@ -188,6 +195,30 @@ REF は completing-read の答えのリスト、KEYS はメニューで押すキ
 	(ed::xygit-unstage)
 	(list a b (xygit-tests--git "status" "--short")))))
   => (t "A  a.txt" "?? a.txt"))
+
+(deftest xygit-quit-key ()
+  "q で、status は残したまま元のバッファに戻り、ほかの画面は消して status に戻る"
+  (with-xygit-tests-repo ()
+    (xygit-tests--commit "1" '("a" "a\n"))
+    (xygit-tests--open)
+    (let ((origin (find-buffer "*xygit-tests*"))
+	  (status (selected-buffer))
+	  (quit (lookup-keymap ed::*xygit-mode-map* #\q))
+	  log r)
+      (ed::xygit-show-log ed::xygit-repo "log" '("HEAD"))
+      (setq log (selected-buffer))
+      (funcall quit)
+      (push (list (eq (selected-buffer) status) (deleted-buffer-p log)) r)
+      ;; 直前に見ていたバッファの順は、refresh-screen に nil でも t でもない値を
+      ;; 渡して描き直したときに決まる
+      (set-buffer origin)
+      (refresh-screen 0)
+      (set-buffer status)
+      (refresh-screen 0)
+      (funcall quit)
+      (push (list (eq (selected-buffer) origin) (deleted-buffer-p status)) r)
+      (nreverse r)))
+  => ((t t) (t nil)))
 
 (deftest xygit-stage-files-with-strange-names ()
   "空白・日本語・- で始まる名前・パターンの文字があっても、そのファイルだけを扱う"
@@ -677,9 +708,11 @@ asked に入れる。"
 (deftest xygit-one-job-per-repository ()
   (with-xygit-tests-repo ()
     (let ((repo (ed::make-xygit-repo :kind :local :root *xygit-tests-dir*)) (done nil))
-      (xygit-tests--git "config" "alias.xt" "!sleep 60")
+      (xygit-tests--git "config" "alias.xt" "!touch .git/xt-started; sleep 60")
       (ed::xygit-start repo '("xt") #'(lambda (ok text) (setq done t)))
       (let ((second (handler-case (ed::xygit-start repo '("status") #'list) (error () :error))))
+	;; 起動の途中で中止すると、git.exe のエラー (0xc0000142) のダイアログが出ることがある
+	(xygit-tests--wait-for-file ".git/xt-started")
 	(ed::xygit-cancel-job (car ed::*xygit-running*))
 	(xygit-tests--wait)
 	(list second done))))

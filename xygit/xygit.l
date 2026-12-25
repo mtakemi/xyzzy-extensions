@@ -1759,7 +1759,10 @@ non-nil。選んだ範囲に変更がなければ nil を返す。"
   "画面を閉じる。"
   (interactive)
   (if (eq xygit-view :status)
-      (bury-buffer (selected-buffer))
+      ;; bury-buffer は、バッファを渡すと、ウィンドウの表示を切り替えない
+      (let ((buffer (selected-buffer)))
+	(set-buffer (other-buffer buffer))
+	(bury-buffer buffer))
     (let ((status (xygit-status-buffer xygit-repo)))
       (delete-buffer (selected-buffer))
       (when status
