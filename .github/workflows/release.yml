@@ -1,8 +1,8 @@
-# v1 のようなタグを push すると、NetInstaller で配布する zip と、その SHA-256 を書いた
-# packages.l を作り、Release の下書きに付ける。どれにも、このワークフローで作ったことの証明
-# (artifact attestation) を付ける。下書きは、内容を確かめてから手で公開する。
+# v4 のようなタグを push すると、repositories.txt のリポジトリの最新の Release を集めて、
+# NetInstaller に登録する packages.l を作り、Release の下書きに付ける。このワークフローで
+# 作ったことの証明 (artifact attestation) も付ける。下書きは、内容を確かめてから手で公開する。
 #
-# Actions の画面から手で実行すると (workflow_dispatch)、zip を作るところまでを試せる。
+# Actions の画面から手で実行すると (workflow_dispatch)、packages.l を作るところまでを試せる。
 name: Release
 
 on:
@@ -18,10 +18,10 @@ concurrency:
 
 jobs:
   build:
-    name: Make packages
+    name: Make packages.l
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # リポジトリのコードを動かすので、書き込みの権限は与えない
+    # ほかのリポジトリは公開されているものを読むだけなので、書き込みの権限は与えない
     permissions:
       contents: read
     steps:
@@ -29,7 +29,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # 版の上げ忘れを見つけるために、公開中の packages.l と比べる
+      # それぞれのリポジトリの、そのタグの CI が作ったものであることも確かめる
+      - name: Get the releases of the extensions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repos=$(python3 .github/make-list.py --repositories)
+          for repo in $repos; do
+            dir="$RUNNER_TEMP/input/$repo"
+            mkdir -p "$dir"
+            tag=$(gh release view --repo "$repo" --json tagName --jq .tagName)
+            gh release download "$tag" --repo "$repo" --dir "$dir" --pattern packages.l --pattern '*.zip'
+            for file in "$dir"/*; do
+              gh attestation verify "$file" --repo "$repo" \
+                --signer-workflow "$repo/.github/workflows/release.yml" \
+                --source-ref "refs/tags/$tag" --deny-self-hosted-runners
+            done
+            printf '%s\n' "$tag" > "$dir/tag.txt"
+          done
+      # 古い版に戻したり、版を上げ忘れたりしていないかを、公開中の一覧と比べる
       - name: Get the published packages.l
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,13 +58,13 @@ jobs:
           if [ -n "$latest" ]; then
             gh release download "$latest" --pattern packages.l --output "$RUNNER_TEMP/previous.l"
           fi
-      - name: Make zip files and packages.l
+      - name: Make packages.l
         run: |
           previous=()
           if [ -f "$RUNNER_TEMP/previous.l" ]; then
             previous=(--previous "$RUNNER_TEMP/previous.l")
           fi
-          python3 .github/make-release.py --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${previous[@]}"
+          python3 .github/make-list.py --input "$RUNNER_TEMP/input" "${previous[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
@@ -70,7 +88,7 @@ jobs:
           path: dist
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*
+          subject-path: dist/packages.l
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,9 +99,7 @@ jobs:
 
               $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/packages.l
 
-          ファイルが GitHub Actions で作られたことは、[GitHub CLI](https://cli.github.com/) で確かめられます。
-
-              gh attestation verify ファイル名 --repo $GITHUB_REPOSITORY
           EOF
+          cat dist/notes.md >> notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md dist/*
+            --title "$GITHUB_REF_NAME" --notes-file notes.md dist/packages.l

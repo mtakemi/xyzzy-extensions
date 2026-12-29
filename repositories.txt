@@ -1,0 +1,4 @@
+# 一覧に載せる拡張のリポジトリ。1 行に 1 つ、所有者/名前 の形で、載せる順に書く。
+# それぞれの最新の Release (下書きとプレリリースは除く) を載せる。
+mtakemi/xyzzy-tramp
+mtakemi/xyzzy-xygit
