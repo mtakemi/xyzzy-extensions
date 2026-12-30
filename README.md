@@ -75,6 +75,6 @@ gh attestation verify packages.l --repo mtakemi/xyzzy-extensions
 
 ## ライセンス
 
-[GNU General Public License](LICENSE) のバージョン 3、またはそれ以降（GPL-3.0-or-later）です。参考にした Emacs の [TRAMP](https://www.gnu.org/software/tramp/) と [Magit](https://magit.vc/) に合わせています。
+このリポジトリの一覧とスクリプトは、[GNU General Public License](LICENSE) のバージョン 3、またはそれ以降（GPL-3.0-or-later）です。拡張のライセンスは、それぞれのリポジトリを見てください。
 
 Copyright (C) 2026 m.takemi
