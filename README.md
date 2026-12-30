@@ -1,6 +1,8 @@
 # xyzzy の拡張
 
-xyzzy の派生版 [mtakemi/xyzzy](https://github.com/mtakemi/xyzzy)（0.2.2.300 以降）で使う拡張です。派生版は、[xyzzy-022/xyzzy](https://github.com/xyzzy-022/xyzzy) の 0.2.2.253 をもとに、64 ビット対応や、リモートのファイルを扱う拡張への対応などを加えたものです。[ダウンロード](https://github.com/mtakemi/xyzzy/releases)してお使いください。オリジナルの 0.2.2.235 では動きません。
+> **xyzzy の派生版 [mtakemi/xyzzy](https://github.com/mtakemi/xyzzy)（0.2.2.300 以降）が必要です。** オリジナルの 0.2.2.235 では動きません。派生版は[こちらからダウンロード](https://github.com/mtakemi/xyzzy/releases)できます。
+
+xyzzy の派生版で使う拡張です。派生版は、[xyzzy-022/xyzzy](https://github.com/xyzzy-022/xyzzy) の 0.2.2.253 をもとに、64 ビット対応や、リモートのファイルを扱う拡張への対応などを加えたものです。
 
 | 拡張 | 内容 |
 |---|---|
